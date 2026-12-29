@@ -1,0 +1,40 @@
+name: Build Camera17 IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Camera17/**"
+      - "Camera17.xcodeproj/**"
+      - ".github/workflows/build.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Validate project files
+        run: |
+          plutil -lint Camera17.xcodeproj/project.pbxproj
+          plutil -lint Camera17/Info.plist
+      - name: Archive unsigned app
+        run: |
+          xcodebuild -project Camera17.xcodeproj -scheme Camera17 -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Camera17.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Package IPA
+        run: |
+          APP="$RUNNER_TEMP/Camera17.xcarchive/Products/Applications/Camera17.app"
+          test -d "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload Camera17-unsigned.ipa
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Camera17-unsigned-IPA
+          path: Camera17-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
